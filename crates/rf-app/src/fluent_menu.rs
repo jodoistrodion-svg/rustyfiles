@@ -420,7 +420,9 @@ pub fn close(window: &mut Window, cx: &mut App) {
             return;
         }
         let _ = h.main.update(cx, |_, window, cx| {
-            window.activate_window();
+            if !rf_win::desktop::cover::is_cover(crate::look::window::hwnd_of(window)) {
+                window.activate_window();
+            }
             if let Some(f) = &h.restore {
                 window.focus(f, cx);
             }

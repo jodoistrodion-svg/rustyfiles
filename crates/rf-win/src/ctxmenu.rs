@@ -484,8 +484,13 @@ unsafe fn bitmap_bgra(hbm: windows::Win32::Graphics::Gdi::HBITMAP, min_bits: u16
     if lines == 0 {
         return None;
     }
-    // bitmaps without an alpha channel come back with alpha 0 everywhere
-    if bm.bmBitsPixel < 32 || buf.chunks_exact(4).all(|p| p[3] == 0) {
+    // 1-bit monochrome menu bitmaps (e.g. 7-Zip) use white for background and black for the glyph
+    if bm.bmBitsPixel == 1 {
+        for p in buf.chunks_exact_mut(4) {
+            p[3] = if p[0] == 255 && p[1] == 255 && p[2] == 255 { 0 } else { 255 };
+        }
+    } else if bm.bmBitsPixel < 32 || buf.chunks_exact(4).all(|p| p[3] == 0) {
+        // bitmaps without an alpha channel come back with alpha 0 everywhere
         for p in buf.chunks_exact_mut(4) {
             p[3] = 255;
         }

@@ -322,8 +322,8 @@ impl DesktopView {
     }
 
     pub(super) fn open_settings_page(&mut self, uri: &'static str) {
-        rf_win::sta::run(move |_| {
-            if let Err(e) = rf_win::shell::open(Path::new(uri)) {
+        std::thread::spawn(move || {
+            if let Err(e) = rf_win::shell::open_uri(uri) {
                 log::warn!("desktop: {uri}: {e:#}");
             }
         });

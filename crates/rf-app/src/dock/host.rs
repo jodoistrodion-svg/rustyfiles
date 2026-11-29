@@ -1490,7 +1490,7 @@ fn autohide_step(cx: &mut App) -> bool {
     for (id, r, band, covered) in looks {
         let Some(d) = h.docks.iter_mut().find(|d| d.id == id) else { continue };
         let in_x = x >= r.left && x < r.right;
-        let (at_edge, near, kept) = (in_x && y >= r.bottom - 2, in_x && y >= r.bottom - band - 16, busy && id == active);
+        let (at_edge, near, kept) = (in_x && y >= r.bottom - 2 && y < r.bottom, in_x && y >= r.bottom - band - 16 && y < r.bottom, busy && id == active);
         if !d.tucked && (near || kept) {
             d.inside_at = Some(now);
         }
@@ -2112,6 +2112,19 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
             });
             let Some(wait) = wait else { break };
             cx.background_executor().timer(wait).await;
+        }
+    })
+    .detach();
+
+    // Periodically return unused working-set pages to Windows when the dock is alive.
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(Duration::from_secs(30)).await;
+            let alive = cx.update(|cx| cx.try_global::<Host>().is_some());
+            if !alive {
+                break;
+            }
+            rf_win::memory::trim_working_set();
         }
     })
     .detach();

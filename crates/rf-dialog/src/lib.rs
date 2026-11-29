@@ -279,6 +279,7 @@ mod com {
     impl IModalWindow_Impl for Dialog_Impl {
         fn Show(&self, owner: HWND) -> Result<()> {
             trace("Show");
+            self.st.borrow_mut().result = None;
             /// Clears `showing_owner` however Show returns.
             struct Shown<'a>(&'a RefCell<State>);
             impl Drop for Shown<'_> {

@@ -39,6 +39,21 @@ fn exec(path: &Path, verb: Option<&str>, args: Option<&str>) -> anyhow::Result<(
     Ok(())
 }
 
+/// Opens a URI (e.g. `ms-settings:personalization`) without `SEE_MASK_INVOKEIDLIST` or a working directory.
+pub fn open_uri(uri: &str) -> anyhow::Result<()> {
+    ensure_com();
+    let target = wide(Path::new(uri));
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        lpFile: PCWSTR(target.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    unsafe { ShellExecuteExW(&mut info)? };
+    Ok(())
+}
+
 /// Starts a program (an `.exe`, a script, a shortcut) with a command line of its own and a working directory: what "Open with" does
 /// for a program the user named. No error box of the shell's: the caller says what went wrong.
 pub fn run_program(program: &Path, args: &str, dir: Option<&Path>) -> anyhow::Result<()> {

@@ -23,6 +23,8 @@ pub struct Foreground {
     pub maximized_frame: bool,
     /// An `ApplicationFrameWindow`: the frame every UWP app lives in.
     pub uwp_frame: bool,
+    /// Has `WS_POPUP` (`0x8000_0000`): borderless games often set `WS_POPUP` while keeping `WS_CAPTION`.
+    pub popup: bool,
 }
 
 /// The frame window of every UWP app.
@@ -55,13 +57,13 @@ pub fn is_fullscreen(fg: Option<&Foreground>, monitor: Rect) -> bool {
     if monitor.width() <= 0 || monitor.height() <= 0 || !fg.rect.covers(&monitor) {
         return false;
     }
-    // a title bar means an ordinary window that happens to reach the edges - except a UWP app's frame, which keeps its title bar
-    // in full screen and then fits the monitor exactly (a maximised one is inside the work area or a few px outside it)
-    !fg.caption || (fg.uwp_frame && fg.rect == monitor)
+    // a title bar means an ordinary window that happens to reach the edges - except a UWP app's frame or a WS_POPUP borderless game
+    !fg.caption || (fg.uwp_frame && fg.rect == monitor) || fg.popup
 }
 
 /// `WS_CAPTION` is `WS_BORDER | WS_DLGFRAME`: both bits make a title bar.
 pub const WS_CAPTION_BITS: u32 = 0x00C0_0000;
+const WS_POPUP_BIT: u32 = 0x8000_0000;
 
 pub fn has_caption(style: u32) -> bool {
     style & WS_CAPTION_BITS == WS_CAPTION_BITS
@@ -104,6 +106,7 @@ pub fn foreground() -> Option<Foreground> {
             caption: has_caption(style),
             maximized_frame: has_maximized_frame(style),
             uwp_frame: class.eq_ignore_ascii_case(UWP_FRAME_CLASS),
+            popup: style & WS_POPUP_BIT != 0,
         })
     }
 }
@@ -122,7 +125,7 @@ mod tests {
     const MON: Rect = Rect::new(0, 0, 1920, 1080);
 
     fn fg(rect: Rect) -> Foreground {
-        Foreground { rect, shell: false, own: false, caption: false, maximized_frame: false, uwp_frame: false }
+        Foreground { rect, shell: false, own: false, caption: false, maximized_frame: false, uwp_frame: false, popup: false }
     }
 
     #[test]
@@ -164,6 +167,8 @@ mod tests {
         assert!(!is_fullscreen(Some(&uwp(Rect::new(-8, -8, 1928, 1088))), MON));
         // an ordinary window with a title bar that fits the monitor exactly is still not
         assert!(!is_fullscreen(Some(&Foreground { caption: true, ..fg(MON) }), MON));
+        // a borderless WS_POPUP game that keeps WS_CAPTION is full screen
+        assert!(is_fullscreen(Some(&Foreground { caption: true, popup: true, ..fg(MON) }), MON));
     }
 
     #[test]

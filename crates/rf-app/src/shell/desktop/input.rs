@@ -228,6 +228,9 @@ impl DesktopView {
     }
 
     pub(super) fn on_background_right(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(hwnd) = self.cover.filter(|&h| h != 0) {
+            rf_win::desktop::cover::activate(hwnd);
+        }
         window.focus(&self.focus, cx);
         if self.renaming.is_some() {
             self.commit_rename(window, cx);

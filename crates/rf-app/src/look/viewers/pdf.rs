@@ -194,6 +194,12 @@ impl PdfView {
         cx: &mut Context<Self>,
     ) -> Self {
         let list = ListState::new(sizes.len(), ListAlignment::Top, px(800.));
+        cx.on_release(|v: &mut Self, cx| {
+            for (_, (_, img)) in v.images.drain() {
+                cx.drop_image(img, None);
+            }
+        })
+        .detach();
         let task = cx.spawn(async move |this, cx| {
             use futures::StreamExt;
             while let Some(o) = out.next().await {

@@ -50,6 +50,7 @@ futures.workspace = true
 image.workspace = true
 raw-window-handle.workspace = true
 windows-registry = "0.6"
+mimalloc = "0.1"
 chrono.workspace = true
 windows.workspace = true
 unicode-bidi = "0.3"

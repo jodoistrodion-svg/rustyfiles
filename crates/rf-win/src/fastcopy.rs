@@ -1202,10 +1202,11 @@ fn same_bytes(a: &Path, b: &Path) -> std::io::Result<bool> {
     let mut fb = std::fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_NO_BUFFERING).open(b)?;
     // unbuffered reads need a sector-aligned buffer
     let layout = std::alloc::Layout::from_size_align(CHUNK, 4096).expect("layout");
-    let buf = Aligned(unsafe { std::alloc::alloc(layout) }, layout);
-    if buf.0.is_null() {
+    let raw = unsafe { std::alloc::alloc(layout) };
+    if raw.is_null() {
         return Ok(false);
     }
+    let buf = Aligned(raw, layout);
     let bb = unsafe { std::slice::from_raw_parts_mut(buf.0, CHUNK) };
     let mut ba = vec![0u8; CHUNK];
     loop {
