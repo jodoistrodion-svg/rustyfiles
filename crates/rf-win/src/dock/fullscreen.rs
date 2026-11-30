@@ -64,6 +64,7 @@ pub fn is_fullscreen(fg: Option<&Foreground>, monitor: Rect) -> bool {
 /// `WS_CAPTION` is `WS_BORDER | WS_DLGFRAME`: both bits make a title bar.
 pub const WS_CAPTION_BITS: u32 = 0x00C0_0000;
 const WS_POPUP_BIT: u32 = 0x8000_0000;
+const WS_EX_OVERLAY_BITS: u32 = 0x0800_00A0; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT
 
 pub fn has_caption(style: u32) -> bool {
     style & WS_CAPTION_BITS == WS_CAPTION_BITS
@@ -81,7 +82,7 @@ pub fn has_maximized_frame(style: u32) -> bool {
 pub fn foreground() -> Option<Foreground> {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::System::Threading::GetCurrentProcessId;
-    use windows::Win32::UI::WindowsAndMessaging::{GWL_STYLE, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId};
+    use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId};
     unsafe {
         let h = GetForegroundWindow();
         if h.0.is_null() {
@@ -95,6 +96,7 @@ pub fn foreground() -> Option<Foreground> {
         let n = GetClassNameW(h, &mut class);
         let class = String::from_utf16_lossy(&class[..n.max(0) as usize]);
         let style = GetWindowLongPtrW(h, GWL_STYLE) as u32;
+        let ex_style = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
         Some(Foreground {
             rect: Rect::new(r.left, r.top, r.right, r.bottom),
             // (our own desktop's cover windows are the desktop: never a full-screen application, whichever process asks - the first
@@ -106,7 +108,7 @@ pub fn foreground() -> Option<Foreground> {
             caption: has_caption(style),
             maximized_frame: has_maximized_frame(style),
             uwp_frame: class.eq_ignore_ascii_case(UWP_FRAME_CLASS),
-            popup: style & WS_POPUP_BIT != 0,
+            popup: (style & WS_POPUP_BIT != 0) && (ex_style & WS_EX_OVERLAY_BITS == 0),
         })
     }
 }
