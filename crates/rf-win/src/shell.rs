@@ -50,7 +50,9 @@ pub fn open_uri(uri: &str) -> anyhow::Result<()> {
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
-    unsafe { ShellExecuteExW(&mut info)? };
+    if unsafe { ShellExecuteExW(&mut info) }.is_err() {
+        std::process::Command::new("explorer.exe").arg(uri).spawn()?;
+    }
     Ok(())
 }
 
@@ -156,7 +158,9 @@ pub fn open_terminal(dir: &Path) -> anyhow::Result<()> {
         None => false,
     };
     if !wt {
-        std::process::Command::new(powershell()).current_dir(dir).spawn()?;
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        std::process::Command::new(powershell()).current_dir(dir).creation_flags(CREATE_NEW_CONSOLE).spawn()?;
     }
     Ok(())
 }
