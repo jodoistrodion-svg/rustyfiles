@@ -51,7 +51,18 @@ pub fn open_uri(uri: &str) -> anyhow::Result<()> {
         ..Default::default()
     };
     if unsafe { ShellExecuteExW(&mut info) }.is_err() {
-        std::process::Command::new("explorer.exe").arg(uri).spawn()?;
+        let arg = match uri {
+            "ms-settings:display" => "desk.cpl",
+            "ms-settings:personalization" => "/name Microsoft.Personalization",
+            _ => "",
+        };
+        let mut cmd = std::process::Command::new("control.exe");
+        if !arg.is_empty() {
+            for part in arg.split_whitespace() {
+                cmd.arg(part);
+            }
+        }
+        cmd.spawn()?;
     }
     Ok(())
 }
@@ -153,9 +164,14 @@ pub fn open_terminal(dir: &Path) -> anyhow::Result<()> {
         }
     }
     let d = wt_escaped(&dir.to_string_lossy());
-    let wt = match windows_terminal() {
-        Some(wt) => std::process::Command::new(wt).args(["-d", &d]).spawn().is_ok(),
-        None => false,
+    let has_shell = unsafe { windows::Win32::UI::WindowsAndMessaging::GetShellWindow() }.0 as usize != 0;
+    let wt = if has_shell {
+        match windows_terminal() {
+            Some(wt) => std::process::Command::new(wt).args(["-d", &d]).spawn().is_ok(),
+            None => false,
+        }
+    } else {
+        false
     };
     if !wt {
         use std::os::windows::process::CommandExt;

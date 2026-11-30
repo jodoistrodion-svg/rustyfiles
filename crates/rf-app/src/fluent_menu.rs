@@ -210,6 +210,7 @@ struct HostState {
     restore: Option<FocusHandle>,
     popup: bool,
     wins: Wins,
+    replacing: Rc<std::cell::Cell<bool>>,
 }
 
 struct Host(Option<HostState>);
@@ -298,7 +299,7 @@ fn show_ex(
         let display = crate::theme::popup_display(window, cx);
         let wins: Wins = Default::default();
         view.update(cx, |m, _| m.popup = Some(PopupState { anchor, area, display, wins: wins.clone() }));
-        cx.set_global(Host(Some(HostState { main, view: view.clone(), restore: restore.clone(), popup: true, wins })));
+        cx.set_global(Host(Some(HostState { main, view: view.clone(), restore: restore.clone(), popup: true, wins, replacing: Rc::new(std::cell::Cell::new(false)) })));
         gpui_windows::KEEP_ACTIVE_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
         if sync_popups(&view, cx) {
             // follow level changes (submenus opening, shell items arriving)
@@ -316,7 +317,7 @@ fn show_ex(
         view.update(cx, |m, _| m.popup = None);
     }
     window.focus(&view.read(cx).focus.clone(), cx);
-    cx.set_global(Host(Some(HostState { main, view: view.clone(), restore, popup: false, wins: Default::default() })));
+    cx.set_global(Host(Some(HostState { main, view: view.clone(), restore, popup: false, wins: Default::default(), replacing: Rc::new(std::cell::Cell::new(false)) })));
     window.refresh();
     view
 }
@@ -487,9 +488,16 @@ fn sync_popups(view: &Entity<MenuView>, cx: &mut App) -> bool {
         *pp.wins.borrow_mut() = wins;
     }
     if !stale.is_empty() {
+        let replacing = host(cx).map(|h| h.replacing.clone());
+        if let Some(r) = &replacing {
+            r.set(true);
+        }
         cx.defer(move |cx| {
             for w in stale {
                 let _ = w.update(cx, |_, window, _| window.remove_window());
+            }
+            if let Some(r) = &replacing {
+                r.set(false);
             }
         });
     }
@@ -574,6 +582,9 @@ impl LevelView {
                 let menu = this.menu.clone();
                 cx.defer(move |cx| {
                     let Some(h) = host(cx).filter(|h| h.view == menu) else { return };
+                    if h.replacing.get() {
+                        return;
+                    }
                     let ours: Vec<AnyWindowHandle> = h.wins.borrow().iter().map(|w| w.0).collect();
                     let active = cx.active_window();
                     if active.is_none_or(|a| !ours.contains(&a)) {
