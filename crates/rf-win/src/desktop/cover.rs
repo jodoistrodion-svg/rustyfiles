@@ -220,6 +220,9 @@ unsafe extern "system" fn cover_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             return LRESULT(0);
         }
         WM_MOUSEACTIVATE => {
+            if unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x02) } < 0 {
+                return LRESULT(1); // MA_ACTIVATE: allow desktop right-click menu to take foreground
+            }
             let (hot, known) = covers().iter().find(|c| c.hwnd == key).map(|c| (c.hot.clone(), c.known)).unwrap_or_default();
             // (the pointer now, not `GetMessagePos`: that is where the last message taken from the queue was, and this one is sent
             // while the press is being processed, before its own message exists - for a touch or a pen it could be a stale point)

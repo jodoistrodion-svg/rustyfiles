@@ -587,7 +587,7 @@ impl LevelView {
                     }
                     let ours: Vec<AnyWindowHandle> = h.wins.borrow().iter().map(|w| w.0).collect();
                     let active = cx.active_window();
-                    if active.is_none_or(|a| !ours.contains(&a)) {
+                    if active.is_some_and(|a| !ours.contains(&a)) {
                         let _ = h.main.update(cx, |_, window, cx| close(window, cx));
                     }
                 });
